@@ -102,6 +102,19 @@ def main():
         if not manifest.exists():
             manifest = REPO / "dataset-packages" / name / "download.yaml"
         (package / "download.yaml").write_bytes(manifest.read_bytes())
+        if name in {"stackexchange", "wikipedia", "hn_cutdown"}:
+            compose_path = package / "docker-compose.yml"
+            compose = yaml.safe_load(compose_path.read_text())
+            paradedb = compose["services"]["paradedb"]
+            pgdata = "/var/lib/postgresql/benchmark"
+            paradedb["environment"]["PGDATA"] = pgdata
+            paradedb["volumes"] = [
+                mount.replace(":/var/lib/postgresql/18/docker", f":{pgdata}")
+                for mount in paradedb["volumes"]
+            ]
+            if name == "hn_cutdown":
+                paradedb["image"] = "${PARADEDB_IMAGE:-" + paradedb["image"] + "}"
+            compose_path.write_text(yaml.safe_dump(compose, sort_keys=False))
         if name in {"stackoverflow-100k", "stackoverflow-1m", "stackexchange", "wikipedia", "hn_cutdown"}:
             readme = package / "README.md"
             original = readme.read_text() if readme.exists() else ""
