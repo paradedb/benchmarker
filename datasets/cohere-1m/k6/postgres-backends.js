@@ -34,7 +34,7 @@ export const options = {
 
 export function knn() {
   const backend = exec.scenario.name;
-  const filter = backend === "paradedb" ? "WHERE _id @@@ paradedb.all()" : "";
+  const filter = backend === "paradedb" ? "WHERE _id @@@ pdb.all()" : "";
   const result = backends.get(backend).query(
     `SELECT _id, title FROM cohere_wiki
      ${filter}

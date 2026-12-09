@@ -25,7 +25,7 @@ def run_point(psql_cmd, probe, vectors, k, filter_term=None):
     if filter_term:
         where = f"text ||| '{filter_term}'"
     else:
-        where = "_id @@@ paradedb.all()"
+        where = "_id @@@ pdb.all()"
     lines = [f"SET paradedb.vector_cluster_max_probe TO {probe};"]
     for qid, vec in enumerate(vectors, start=1):
         lines.append(f"\\echo Q:{qid}")

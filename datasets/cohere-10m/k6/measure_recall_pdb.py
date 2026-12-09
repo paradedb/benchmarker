@@ -26,7 +26,7 @@ def run_point(psql_cmd, probe, vectors, k):
     for qid, vec in enumerate(vectors, start=1):
         lines.append(f"\\echo Q:{qid}")
         lines.append(
-            "SELECT _id FROM cohere_wiki WHERE _id @@@ paradedb.all() "
+            "SELECT _id FROM cohere_wiki WHERE _id @@@ pdb.all() "
             f"ORDER BY emb <=> '{vec}'::vector(1024) LIMIT {k};"
         )
     script = "\n".join(lines)

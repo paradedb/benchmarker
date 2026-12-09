@@ -66,8 +66,7 @@ func TestParadeDBVectorLoadIndexAndQuerySmoke(t *testing.T) {
 
 	if err := driver.Exec(ctx, fmt.Sprintf(`
 		CREATE INDEX %s ON %s
-		USING paradedb (_id, emb vector_cosine_ops)
-		WITH (key_field = '_id');
+		USING paradedb (_id, emb vector_cosine_ops);
 		VACUUM ANALYZE %s;
 	`, index, table, table)); err != nil {
 		t.Fatalf("index: %v", err)
@@ -77,7 +76,7 @@ func TestParadeDBVectorLoadIndexAndQuerySmoke(t *testing.T) {
 		fmt.Sprintf(`
 			SELECT _id
 			FROM %s
-			WHERE _id @@@ paradedb.all()
+			WHERE _id @@@ pdb.all()
 			ORDER BY emb <=> $1::vector(3)
 			LIMIT 2
 		`, table),
