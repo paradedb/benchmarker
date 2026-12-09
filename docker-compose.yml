@@ -117,8 +117,7 @@ services:
 
   vectorchord:
     profiles: [vectorchord, all]
-    build: ./docker/vectorchord
-    image: benchmarker/vectorchord:local
+    image: tensorchord/vchord-postgres:pg18-v1.1.1
     container_name: vectorchord
     environment:
       POSTGRES_USER: postgres
@@ -127,7 +126,7 @@ services:
     ports:
       - "5435:5432"
     volumes:
-      - vectorchord_data:/var/lib/postgresql/19/docker
+      - vectorchord_data:/var/lib/postgresql/18/docker
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -186,7 +185,7 @@ services:
       - "5434:5432"
     volumes:
       # Retain the existing volume when renaming the service to pg_vectorsearch.
-      - vectorsearch_data:/var/lib/postgresql/19/docker
+      - vectorsearch_data:/var/lib/postgresql/18/docker
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s

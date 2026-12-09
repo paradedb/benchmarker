@@ -7,7 +7,6 @@ Only tracked repository configuration is copied; local untracked work is exclude
 
 import argparse
 import json
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -49,8 +48,6 @@ def main():
     args.output.mkdir(parents=True, exist_ok=False)
     s3 = boto3.Session(profile_name=args.profile).client("s3")
     tracked = subprocess.check_output(["git", "ls-files", "-z", "datasets"], cwd=REPO).decode().split("\0")
-    pg19_services = yaml.safe_load((REPO / "docker-compose.yml").read_text())["services"]
-    paradedb_image = pg19_services["paradedb"]["image"]
     for name, source in SOURCES.items():
         package = args.output / name
         package.mkdir()
@@ -98,17 +95,7 @@ def main():
             for old, new in [("vectorsearch", "pg_vectorsearch"), ("vectorchord", "vectorchord")]:
                 service = newer_compose["services"][old]
                 serialized = json.dumps(service).replace("vectorsearch", "pg_vectorsearch")
-                service = json.loads(serialized)
-                pg19 = pg19_services[new]
-                service.update({key: pg19[key] for key in ("image", "build")})
-                service["volumes"] = [
-                    mount.replace("/18/docker", "/19/docker") for mount in service["volumes"]
-                ]
-                compose["services"].setdefault(new, service)
-                build_path = pg19["build"]
-                dockerfile = Path(build_path) / "Dockerfile"
-                (package / dockerfile).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(REPO / dockerfile, package / dockerfile)
+                compose["services"].setdefault(new, json.loads(serialized))
             compose.setdefault("volumes", {}).update({"pg_vectorsearch_data": None, "vectorchord_data": None})
             (package / "docker-compose.yml").write_text(yaml.safe_dump(compose, sort_keys=False))
         manifest = REPO / "datasets" / name / "download.yaml"
@@ -126,13 +113,15 @@ def main():
                     mount.replace(":/var/lib/postgresql/18/docker", f":{pgdata}")
                     for mount in paradedb["volumes"]
                 ]
-                paradedb["image"] = paradedb_image
+                paradedb["image"] = "paradedb/paradedb:v0.28.0-pg19"
                 if name == "hn_cutdown":
-                    paradedb["image"] = "${PARADEDB_IMAGE:-" + paradedb_image + "}"
-                if "postgres" in compose["services"]:
+                    paradedb["image"] = "${PARADEDB_IMAGE:-" + paradedb["image"] + "}"
                     postgres = compose["services"]["postgres"]
                     postgres["image"] = "postgres:19"
-                    postgres["volumes"] = pg19_services["postgres"]["volumes"]
+                    postgres["volumes"] = [
+                        mount.replace(":/var/lib/postgresql/docker", ":/var/lib/postgresql/19/docker")
+                        for mount in postgres["volumes"]
+                    ]
                 compose_path.write_text(yaml.safe_dump(compose, sort_keys=False))
             readme = package / "README.md"
             original = readme.read_text() if readme.exists() else ""
