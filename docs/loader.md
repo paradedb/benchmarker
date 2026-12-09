@@ -368,14 +368,11 @@ For bulk imports, setup accepts `disable_backpressure: true`, as recommended in
 Turbopuffer's [ingestion guide](https://turbopuffer.com/docs/ingestion). This allows
 loading to continue when indexing falls behind. Use `wait_for_index` afterward
 before benchmarking strongly consistent queries. Regular k6 writes default to
-backpressure enabled. The Cohere 1M Turbopuffer scripts configure this bulk-load
-flow and include a vector benchmark:
+backpressure enabled. To use the Cohere 1M dataset for a Turbopuffer benchmark, download the public
+package, then add your Turbopuffer setup and k6 workload files as described above.
 
 ```bash
-./bin/loader pull --dataset cohere-1m --source s3://paradedb-benchmarker/datasets/cohere-1m/ --anonymous
-./bin/loader load --backend turbopuffer --workers 4 --batch-size 1000 ./datasets/cohere-1m
-./k6 run datasets/cohere-1m/k6/turbopuffer.js
+./bin/loader pull --dataset cohere-1m --source s3://paradedb-benchmark/benchmarker/cohere-1m/ --anonymous
 ```
 
-The Cohere setup resets `cohere_wiki`; use a separate namespace for independent
-runs. Set `TURBOPUFFER_NAMESPACE` to target that namespace in the k6 script.
+Use a separate namespace for independent runs.
