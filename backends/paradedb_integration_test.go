@@ -76,7 +76,6 @@ func TestParadeDBVectorLoadIndexAndQuerySmoke(t *testing.T) {
 		fmt.Sprintf(`
 			SELECT _id
 			FROM %s
-			WHERE _id @@@ pdb.all()
 			ORDER BY emb <=> $1::vector(3)
 			LIMIT 2
 		`, table),

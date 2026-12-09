@@ -62,7 +62,6 @@ export const options = { scenarios };
 const PARADEDB_KNN = `
   SELECT _id
   FROM sift
-  WHERE _id @@@ pdb.all()
   ORDER BY emb <-> $1::vector(128)
   LIMIT 10
 `;

@@ -33,7 +33,7 @@ K = 10
 
 # Keep in sync with PARADEDB_KNN in vector.js.
 PARADEDB_KNN = (
-    "SELECT _id FROM sift WHERE _id @@@ pdb.all() "
+    "SELECT _id FROM sift "
     "ORDER BY emb <-> '{vector}'::vector(128) LIMIT {k};"
 )
 
