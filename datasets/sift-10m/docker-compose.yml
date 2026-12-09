@@ -1,6 +1,6 @@
 services:
   paradedb:
-    image: ${PARADEDB_IMAGE:-paradedb/paradedb:v0.28.0-pg18}
+    image: ${PARADEDB_IMAGE:-paradedb/paradedb:v0.28.0-pg19}
     container_name: paradedb
     shm_size: 6g
     privileged: true
@@ -15,7 +15,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - paradedb_data:/var/lib/postgresql/18/docker
+      - paradedb_pg19_data:/var/lib/postgresql/19/docker
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -96,5 +96,5 @@ services:
     mem_limit: 12g
 
 volumes:
-  paradedb_data:
+  paradedb_pg19_data:
   elasticsearch_data:

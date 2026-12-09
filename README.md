@@ -23,6 +23,9 @@ A [k6](https://grafana.com/docs/k6/latest/) extension for benchmarking databases
 
 Compare performance across **ParadeDB**, **PostgreSQL FTS**, **Elasticsearch**, **OpenSearch**, **ClickHouse**, **MongoDB Atlas Search**, and **Turbopuffer** with consistent metrics and visualization. Docker Compose profiles are included for single-node benchmarking, but you can point at any database: local installs, remote servers, or cloud services. Turbopuffer is cloud-only; see the [Turbopuffer setup](docs/loader.md#turbopuffer-cloud) for credentials, loading, and a runnable benchmark.
 
+The Docker Compose benchmarks use PostgreSQL 19 and create fresh named volumes.
+Reload the benchmark datasets when switching from an earlier PostgreSQL version.
+
 We built this at [ParadeDB](https://paradedb.com) to drive our iterative performance improvement process and power our benchmarks. It's very early, but we hope it can help others get their TTFB (time to first benchmark) down. We'd ❤️ your help improving it, PRs welcome!
 
 ![benchmarker](images/benchmarker.png)
