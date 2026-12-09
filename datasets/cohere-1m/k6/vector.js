@@ -90,7 +90,6 @@ export const options = { scenarios };
 const PARADEDB_KNN = `
   SELECT _id, title
   FROM cohere_wiki
-  WHERE _id @@@ paradedb.all()
   ORDER BY emb <=> $1::vector(1024)
   LIMIT 10
 `;
