@@ -15,7 +15,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - paradedb_pg19_data:/var/lib/postgresql/19/docker
+      - paradedb_data:/var/lib/postgresql/19/docker
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -63,7 +63,7 @@ services:
 
   postgres:
     profiles: [postgres, all]
-    image: pgvector/pgvector:1.0.0-pg19
+    image: postgres:19
     container_name: postgres
     environment:
       POSTGRES_USER: postgres
@@ -72,7 +72,7 @@ services:
     ports:
       - "5433:5432"
     volumes:
-      - postgres_pg19_data:/var/lib/postgresql/19/docker
+      - postgres_data:/var/lib/postgresql/19/docker
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -127,7 +127,7 @@ services:
     ports:
       - "5435:5432"
     volumes:
-      - vectorchord_pg19_data:/var/lib/postgresql/19/docker
+      - vectorchord_data:/var/lib/postgresql/19/docker
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -185,7 +185,8 @@ services:
     ports:
       - "5434:5432"
     volumes:
-      - vectorsearch_pg19_data:/var/lib/postgresql/19/docker
+      # Retain the existing volume when renaming the service to pg_vectorsearch.
+      - vectorsearch_data:/var/lib/postgresql/19/docker
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -368,10 +369,10 @@ services:
     mem_limit: 8g
 
 volumes:
-  paradedb_pg19_data:
-  postgres_pg19_data:
-  vectorchord_pg19_data:
-  vectorsearch_pg19_data:
+  paradedb_data:
+  postgres_data:
+  vectorchord_data:
+  vectorsearch_data:
   elasticsearch_data:
   opensearch_data:
   clickhouse_data:

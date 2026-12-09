@@ -100,15 +100,16 @@ def main():
                 serialized = json.dumps(service).replace("vectorsearch", "pg_vectorsearch")
                 service = json.loads(serialized)
                 pg19 = pg19_services[new]
-                service.update({key: pg19[key] for key in ("image", "build", "volumes")})
-                service["environment"].pop("PGDATA", None)
+                service.update({key: pg19[key] for key in ("image", "build")})
+                service["volumes"] = [
+                    mount.replace("/18/docker", "/19/docker") for mount in service["volumes"]
+                ]
                 compose["services"].setdefault(new, service)
-                for mount in pg19["volumes"]:
-                    compose.setdefault("volumes", {})[mount.split(":", 1)[0]] = None
                 build_path = pg19["build"]
                 dockerfile = Path(build_path) / "Dockerfile"
                 (package / dockerfile).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(REPO / dockerfile, package / dockerfile)
+            compose.setdefault("volumes", {}).update({"pg_vectorsearch_data": None, "vectorchord_data": None})
             (package / "docker-compose.yml").write_text(yaml.safe_dump(compose, sort_keys=False))
         manifest = REPO / "datasets" / name / "download.yaml"
         if not manifest.exists():
@@ -122,19 +123,16 @@ def main():
                 pgdata = "/var/lib/postgresql/benchmark"
                 paradedb["environment"]["PGDATA"] = pgdata
                 paradedb["volumes"] = [
-                    mount.replace("paradedb_data", "paradedb_pg19_data").replace(
-                        ":/var/lib/postgresql/18/docker", f":{pgdata}"
-                    )
+                    mount.replace(":/var/lib/postgresql/18/docker", f":{pgdata}")
                     for mount in paradedb["volumes"]
                 ]
-                paradedb["image"] = "${PARADEDB_IMAGE:-" + paradedb_image + "}"
-                volumes = compose["volumes"]
-                volumes["paradedb_pg19_data"] = volumes.pop("paradedb_data")
+                paradedb["image"] = paradedb_image
+                if name == "hn_cutdown":
+                    paradedb["image"] = "${PARADEDB_IMAGE:-" + paradedb_image + "}"
                 if "postgres" in compose["services"]:
                     postgres = compose["services"]["postgres"]
                     postgres["image"] = "postgres:19"
                     postgres["volumes"] = pg19_services["postgres"]["volumes"]
-                    volumes["postgres_pg19_data"] = volumes.pop("postgres_data")
                 compose_path.write_text(yaml.safe_dump(compose, sort_keys=False))
             readme = package / "README.md"
             original = readme.read_text() if readme.exists() else ""

@@ -15,7 +15,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - paradedb_pg19_data:/var/lib/postgresql/19/docker
+      - paradedb_data:/var/lib/postgresql/19/docker
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -61,7 +61,7 @@ services:
       - "jit=off"
 
   postgres:
-    image: pgvector/pgvector:1.0.0-pg19
+    image: pgvector/pgvector:pg19
     container_name: postgres
     shm_size: 6g
     environment:
@@ -71,7 +71,7 @@ services:
     ports:
       - "5433:5432"
     volumes:
-      - postgres_pg19_data:/var/lib/postgresql
+      - postgres_data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -148,6 +148,6 @@ services:
     mem_limit: 8g
 
 volumes:
-  paradedb_pg19_data:
-  postgres_pg19_data:
+  paradedb_data:
+  postgres_data:
   elasticsearch_data:
