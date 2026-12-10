@@ -25,12 +25,13 @@ type telemetryWindow struct {
 	baselineAt      time.Duration
 	baselineAtStart bool
 
-	baseline      []metrics.TelemetryPoint
-	baselineErr   error
-	baselineReady bool
-	started       bool
-	finished      bool
-	lastSample    time.Time
+	initialBaseline *cachedTelemetryBaseline
+	baseline        []metrics.TelemetryPoint
+	baselineErr     error
+	baselineReady   bool
+	started         bool
+	finished        bool
+	lastSample      time.Time
 }
 
 type backendTelemetryCollector struct {
@@ -41,6 +42,7 @@ type backendTelemetryCollector struct {
 
 type cachedTelemetryBaseline struct {
 	once   sync.Once
+	mu     sync.Mutex
 	points []metrics.TelemetryPoint
 	err    error
 }
@@ -78,10 +80,7 @@ func newBackendTelemetryCollector(
 		if window.start != 0 {
 			continue
 		}
-		cache := initialTelemetryBaseline(window.id, providers[window.backend])
-		window.baseline = cloneTelemetryPoints(cache.points)
-		window.baselineErr = cache.err
-		window.baselineReady = true
+		window.initialBaseline = initialTelemetryBaseline(window.id, providers[window.backend])
 	}
 	return collector, nil
 }
@@ -291,9 +290,35 @@ func initialTelemetryBaseline(id string, provider drivers.TelemetryProvider) *ca
 	value, _ := initialTelemetryBaselines.LoadOrStore(id, &cachedTelemetryBaseline{})
 	cache := value.(*cachedTelemetryBaseline)
 	cache.once.Do(func() {
-		cache.points, cache.err = readTelemetry(provider)
+		cache.refresh(provider)
 	})
 	return cache
+}
+
+func (b *cachedTelemetryBaseline) refresh(provider drivers.TelemetryProvider) {
+	points, err := readTelemetry(provider)
+	b.mu.Lock()
+	b.points, b.err = points, err
+	b.mu.Unlock()
+}
+
+func (b *cachedTelemetryBaseline) snapshot() ([]metrics.TelemetryPoint, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return cloneTelemetryPoints(b.points), b.err
+}
+
+// refreshInitialBaseline excludes setup queries from telemetry even when the
+// measurement VUs and their collectors were initialized before setup ran.
+func (c *backendTelemetryCollector) refreshInitialBaseline(backend string) {
+	if c == nil {
+		return
+	}
+	for _, window := range c.windows {
+		if window.backend == backend && window.initialBaseline != nil {
+			window.initialBaseline.refresh(c.providers[backend])
+		}
+	}
 }
 
 func readTelemetry(provider drivers.TelemetryProvider) ([]metrics.TelemetryPoint, error) {
@@ -313,7 +338,11 @@ func (c *backendTelemetryCollector) collect(now time.Time) {
 	for _, window := range c.windows {
 		provider := c.providers[window.backend]
 		if !window.baselineReady && elapsed >= window.baselineAt {
-			window.baseline, window.baselineErr = readTelemetry(provider)
+			if window.initialBaseline != nil {
+				window.baseline, window.baselineErr = window.initialBaseline.snapshot()
+			} else {
+				window.baseline, window.baselineErr = readTelemetry(provider)
+			}
 			window.baselineReady = true
 		}
 		if !window.started && elapsed >= window.start {

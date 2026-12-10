@@ -37,6 +37,42 @@ func (b *Backends) Get(alias string) *drivers.K6Client {
 	return b.clients[alias]
 }
 
+// WarmupOnce runs a bounded pass through the term file before scenarios start.
+func (b *Backends) WarmupOnce(alias string, terms *Terms, config map[string]interface{}, callback sobek.Value) error {
+	client := b.Get(alias)
+	if client == nil {
+		return fmt.Errorf("warmupOnce: unknown backend %q", alias)
+	}
+	if terms == nil {
+		return fmt.Errorf("warmupOnce: expected a term set from db.terms()")
+	}
+	budget, err := optionalDuration(config["maxDuration"])
+	if err != nil || budget <= 0 {
+		return fmt.Errorf("warmupOnce: maxDuration must be a positive duration")
+	}
+	query, ok := sobek.AssertFunction(callback)
+	if !ok {
+		return fmt.Errorf("warmupOnce: expected a synchronous query function")
+	}
+	chart, _ := config["chart"].(string)
+	rt := b.vu.Runtime()
+	err = client.WarmupOnce(terms.terms, budget, chart, func(term string) error {
+		result, err := query(sobek.Undefined(), rt.ToValue(term))
+		if err != nil {
+			return err
+		}
+		if _, ok := result.Export().(*sobek.Promise); ok {
+			return fmt.Errorf("warmupOnce: query function must be synchronous")
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	b.telemetryCollector.refreshInitialBaseline(alias)
+	return nil
+}
+
 // GetAll returns a list of backend names.
 func (b *Backends) GetAll() []string {
 	names := make([]string, 0, len(b.clients))

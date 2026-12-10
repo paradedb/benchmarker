@@ -1,10 +1,12 @@
 package search
 
 import (
+	"context"
 	"testing"
 	"time"
 
 	"github.com/paradedb/benchmarker/drivers"
+	"github.com/paradedb/benchmarker/metrics"
 )
 
 func TestTelemetryWindowsFollowTaggedNativeScenarios(t *testing.T) {
@@ -145,5 +147,44 @@ func TestWarmupTagRequiresRampingStages(t *testing.T) {
 	_, err := telemetryWindowsFromScenarios(scenarios, providers)
 	if err == nil {
 		t.Fatal("warmup tag on a non-ramping scenario did not fail validation")
+	}
+}
+
+type warmupTelemetryProvider struct{ count float64 }
+
+func (*warmupTelemetryProvider) TelemetryEnabled() bool { return true }
+
+func (p *warmupTelemetryProvider) ReadTelemetry(context.Context) ([]metrics.TelemetryPoint, error) {
+	return []metrics.TelemetryPoint{{Name: "queries", Kind: metrics.TelemetryCounter, Value: p.count}}, nil
+}
+
+func TestSetupWarmupRefreshesBaselineForExistingCollector(t *testing.T) {
+	const backend = "setup-warmup-test"
+	scenarios := map[string]interface{}{
+		"search": map[string]interface{}{
+			"duration": "30s",
+			"tags":     map[string]interface{}{"backend": backend},
+		},
+	}
+	provider := &warmupTelemetryProvider{count: 10}
+	providers := map[string]drivers.TelemetryProvider{backend: provider}
+	t.Cleanup(func() { initialTelemetryBaselines.Delete(backend + "@0s") })
+
+	measurement, err := newBackendTelemetryCollector(scenarios, providers, 1, 30*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	setup, err := newBackendTelemetryCollector(scenarios, providers, 1, 30*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider.count += 40
+	setup.refreshInitialBaseline(backend)
+	provider.count += 2
+	measurement.collect(time.Now())
+
+	window := measurement.windows[0]
+	if !window.baselineReady || len(window.baseline) != 1 || window.baseline[0].Value != 50 {
+		t.Fatalf("baseline after setup = %#v, want 50", window.baseline)
 	}
 }

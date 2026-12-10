@@ -103,6 +103,19 @@ func (t *Terms) Next() string {
 	return term
 }
 
+// Length returns the number of entries in the term set.
+func (t *Terms) Length() int {
+	return t.size
+}
+
+// At returns an entry in file order without advancing the Next cursor.
+func (t *Terms) At(index int) (string, error) {
+	if index < 0 || index >= t.size {
+		return "", fmt.Errorf("terms: index %d outside a term set of length %d", index, t.size)
+	}
+	return t.terms[index], nil
+}
+
 // Random returns a random term.
 func (t *Terms) Random() string {
 	// #nosec G404 -- Randomness selects benchmark search terms, never credentials or security tokens.

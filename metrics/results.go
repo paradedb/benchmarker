@@ -23,6 +23,10 @@ var (
 	backendInit     *metrics.Metric
 	scenarioStarted *metrics.Metric
 	warmupProgress  *metrics.Metric
+	warmupAttempted *metrics.Metric
+	warmupCompleted *metrics.Metric
+	warmupTimedOut  *metrics.Metric
+	warmupSkipped   *metrics.Metric
 	metricsRegOnce  sync.Once
 
 	// Query patterns per backend/chart/scenario (captured on first call)
@@ -87,15 +91,19 @@ func RegisterMetrics(vu modules.VU) {
 		backendInit, _ = registry.NewMetric("backend_init", metrics.Gauge)
 		scenarioStarted, _ = registry.NewMetric("scenario_started", metrics.Gauge)
 		warmupProgress, _ = registry.NewMetric("warmup_progress", metrics.Gauge)
+		warmupAttempted, _ = registry.NewMetric("warmup_queries_attempted", metrics.Counter)
+		warmupCompleted, _ = registry.NewMetric("warmup_queries_completed", metrics.Counter)
+		warmupTimedOut, _ = registry.NewMetric("warmup_queries_timed_out", metrics.Counter)
+		warmupSkipped, _ = registry.NewMetric("warmup_terms_skipped", metrics.Counter)
 	})
 }
 
 // emitGaugeMetric is a shared helper for emitting gauge metrics with backend tags.
 func emitGaugeMetric(vu modules.VU, metric *metrics.Metric, backend string) {
-	emitGaugeMetricValue(vu, metric, backend, 1)
+	emitMetricValue(vu, metric, backend, 1)
 }
 
-func emitGaugeMetricValue(vu modules.VU, metric *metrics.Metric, backend string, value float64) {
+func emitMetricValue(vu modules.VU, metric *metrics.Metric, backend string, value float64) {
 	state := vu.State()
 	if state == nil || metric == nil {
 		return
@@ -130,9 +138,15 @@ func EmitScenarioStarted(vu modules.VU, backend string) {
 	emitGaugeMetric(vu, scenarioStarted, backend)
 }
 
-// IsWarmupWorkload reports whether the current native k6 scenario marks its
-// first ramp stage as an unmeasured warmup. The explicit string value keeps
-// `warmup: "false"` from accidentally enabling warmup handling.
+// OnceWarmupTag identifies the one-pass warmup in setup().
+const OnceWarmupTag = "once"
+
+// IsWarmupTag identifies the ramp and one-pass warmup modes.
+func IsWarmupTag(value string) bool {
+	return value == "true" || value == OnceWarmupTag
+}
+
+// IsWarmupWorkload reports whether the current scenario begins with a warmup ramp.
 func IsWarmupWorkload(vu modules.VU) bool {
 	if vu == nil {
 		return false
@@ -145,9 +159,7 @@ func IsWarmupWorkload(vu modules.VU) bool {
 	return ok && value == "true"
 }
 
-// WarmupPhase describes the first stage of a tagged native ramp. Active is
-// evaluated when an operation starts; Start and Deadline remain available so
-// that the operation can report progress after its shared deadline fires.
+// WarmupPhase describes the active warmup when an operation starts.
 type WarmupPhase struct {
 	Start    time.Time
 	Deadline time.Time
@@ -185,9 +197,8 @@ func firstRampStageDuration(config lib.ExecutorConfig) time.Duration {
 	return 0
 }
 
-// GetWarmupPhase returns the first ramp stage when it is currently active.
-// The boundary is based on k6's actual scenario start time rather than on the
-// first VU operation, so every VU receives exactly the same deadline.
+// GetWarmupPhase uses k6's actual scenario start time so every operation in the
+// warmup shares the same absolute deadline.
 func GetWarmupPhase(vu modules.VU) WarmupPhase {
 	if !IsWarmupWorkload(vu) || vu.Context() == nil {
 		return WarmupPhase{}
@@ -217,7 +228,31 @@ func GetWarmupPhase(vu modules.VU) WarmupPhase {
 
 // EmitWarmupProgress reports wall-clock progress through the first ramp stage.
 func EmitWarmupProgress(vu modules.VU, backend string, phase WarmupPhase) {
-	emitGaugeMetricValue(vu, warmupProgress, backend, phase.ProgressAt(time.Now()))
+	EmitWarmupPercent(vu, backend, phase.ProgressAt(time.Now()))
+}
+
+// EmitWarmupPercent reports one-pass progress through the term file.
+func EmitWarmupPercent(vu modules.VU, backend string, progress float64) {
+	emitMetricValue(vu, warmupProgress, backend, progress)
+}
+
+// EmitWarmupSkipped counts entries left when the warmup deadline expires.
+func EmitWarmupSkipped(vu modules.VU, backend string, count int) {
+	emitMetricValue(vu, warmupSkipped, backend, float64(count))
+}
+
+// EmitWarmupQueryAttempt counts a call dispatched during one-pass warmup.
+func EmitWarmupQueryAttempt(vu modules.VU, backend string) {
+	emitMetricValue(vu, warmupAttempted, backend, 1)
+}
+
+// EmitWarmupQueryResult records the outcome of a one-pass warmup query.
+func EmitWarmupQueryResult(vu modules.VU, backend string, completed, timedOut bool) {
+	if timedOut {
+		emitMetricValue(vu, warmupTimedOut, backend, 1)
+	} else if completed {
+		emitMetricValue(vu, warmupCompleted, backend, 1)
+	}
 }
 
 func storeQueryPattern(backend, chart, scenario, query string) {

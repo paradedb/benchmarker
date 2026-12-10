@@ -232,7 +232,7 @@ func getRunName(backend string, tags map[string]string) string {
 }
 
 func isWarmupTags(tags map[string]string) bool {
-	return tags["warmup"] == "true"
+	return metrics.IsWarmupTag(tags["warmup"])
 }
 
 // getOrCreateRun gets or creates a RunMetrics entry for the given run name.
