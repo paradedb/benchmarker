@@ -75,7 +75,7 @@ extras:
   indexAccessMethods: [paradedb, bm25]
   queries:
     - key: paradedb.version
-      query: SELECT paradedb.version_info()::text
+      query: SELECT extversion FROM pg_extension WHERE extname = 'pg_search'
 ```
 
 | Field         | Default                                                                | Meaning                                                               |

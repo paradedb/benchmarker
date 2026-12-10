@@ -38,7 +38,7 @@ const (
 // (e.g., "paradedb.segments_at_run_start.idx" lands in the "paradedb" section).
 type ConfigQuery struct {
 	Key   string // Config map key for single-column results (e.g., "paradedb_version")
-	Query string // SQL to execute (e.g., "SELECT paradedb.version_info()::text")
+	Query string // SQL to execute (e.g., "SELECT pdb.version_info()::text")
 }
 
 // Driver implements the drivers.Driver interface for PostgreSQL.

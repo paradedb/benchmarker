@@ -113,7 +113,7 @@ def main():
                     mount.replace(":/var/lib/postgresql/18/docker", f":{pgdata}")
                     for mount in paradedb["volumes"]
                 ]
-                paradedb["image"] = "paradedb/paradedb:v0.28.0-pg19"
+                paradedb["image"] = "paradedb/paradedb:v0.28.1-pg19"
                 if name == "hn_cutdown":
                     paradedb["image"] = "${PARADEDB_IMAGE:-" + paradedb["image"] + "}"
                     postgres = compose["services"]["postgres"]
