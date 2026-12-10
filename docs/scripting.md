@@ -56,7 +56,7 @@ The `db` module (`k6/x/database`) provides:
 | `db.metrics(config)`          | `Collector` | Creates a standalone Docker container metrics collector (use `backends.addMetricsCollector()` instead for most cases)                                                                     |
 | `db.timer({ duration, gap })` | `Timer`     | Creates a phase timer for staggering scenarios                                                                                                                                            |
 | `db.loader()`                 | `Loader`    | Creates cached CSV readers or typed CSV/Parquet streams for ingest and update benchmarks                                                                                                  |
-| `db.terms(data)`              | `Terms`     | Loads a JSON array of query strings to avoid caching bias. `terms.next()` cycles sequentially, `terms.random()` picks randomly. Accepts a JSON string via `open()` or a k6 `SharedArray`. |
+| `db.terms(data)`              | `Terms`     | Loads query strings from an array or k6 `SharedArray`. Use `terms.length()` for the entry count, `terms.at(index)` for zero-based access, `terms.next()` to cycle, or `terms.random()` to sample. |
 
 ## Backend Configuration
 
@@ -480,6 +480,60 @@ The extension does not create or transform scenarios. You define the ramp and
 k6 controls its load shape; the tag only gives the first stage its warmup
 semantics. A tagged scenario must use `ramping-vus` or
 `ramping-arrival-rate` and have a non-empty first stage.
+
+### One-pass query warmup
+
+Call `backends.warmupOnce` from k6's `setup()` to attempt each entry in a term
+file once in file order. k6 starts the measurement scenarios as soon as setup
+finishes. Reuse the same query function and chart in both phases.
+
+```javascript
+import exec from "k6/execution";
+import db from "k6/x/database";
+
+const backends = db.backends({ backends: ["paradedb"] });
+const terms = db.terms(JSON.parse(open("./search_terms.json")));
+backends.setTimeout(30);
+
+const scenarios = {
+  search: {
+    executor: "constant-vus",
+    vus: 4,
+    duration: "30s",
+    gracefulStop: "0s",
+    exec: "queryTest",
+    tags: { backend: "paradedb", chart: "search" },
+  },
+};
+
+export const collectMetrics = backends.addMetricsCollector(scenarios, "30s");
+export const options = { scenarios, setupTimeout: "3m" };
+
+export function setup() {
+  backends.warmupOnce("paradedb", terms, { maxDuration: "2m", chart: "search" }, query);
+}
+
+export function queryTest() {
+  query(terms.at(exec.scenario.iterationInTest % terms.length()));
+}
+
+function query(term) {
+  backends
+    .get("paradedb")
+    .query("SELECT id FROM documents WHERE content ||| $1 LIMIT 10", term);
+}
+```
+
+Warmup uses one client and stops after the whole file or at `maxDuration`.
+Each query gets the earlier of the warmup deadline and its configured query
+timeout. Set `setupTimeout` above the combined warmup budgets to leave time
+for setup and the telemetry baseline.
+
+The live dashboard shows progress by term. Warmup queries and database
+telemetry are excluded from measured results. k6 reports
+`warmup_queries_attempted`, `warmup_queries_completed`, and
+`warmup_queries_timed_out` separately. `warmup_terms_skipped` counts entries
+the pass did not reach.
 
 ### Pattern 5: Ramping Load
 

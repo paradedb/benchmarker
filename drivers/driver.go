@@ -4,6 +4,7 @@ package drivers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -16,6 +17,8 @@ import (
 
 	"github.com/paradedb/benchmarker/metrics"
 	"go.k6.io/k6/js/modules"
+	"go.k6.io/k6/lib"
+	k6metrics "go.k6.io/k6/metrics"
 )
 
 // Schema defines the dataset schema from schema.yaml. A dataset is either
@@ -125,6 +128,7 @@ type K6Client struct {
 	vu          modules.VU
 	backend     string
 	timeout     time.Duration
+	warmupUntil time.Time
 	initialized bool   // Track if backend_init has been emitted
 	scenario    string // Last scenario_started signal emitted by this VU
 }
@@ -162,7 +166,7 @@ func (c *K6Client) emitInitMetrics() {
 }
 
 // operationContext gives every operation that starts during warmup the same
-// absolute first-stage deadline. A client timeout can shorten that deadline,
+// absolute warmup deadline. A client timeout can shorten that deadline,
 // but can never let work cross it.
 func (c *K6Client) operationContext(phase metrics.WarmupPhase, timeout time.Duration) (context.Context, context.CancelFunc) {
 	ctx := context.Background()
@@ -190,8 +194,50 @@ func (c *K6Client) finishWarmup(phase metrics.WarmupPhase) bool {
 	if !phase.Active {
 		return false
 	}
-	metrics.EmitWarmupProgress(c.vu, c.backend, phase)
+	if c.warmupUntil.IsZero() {
+		metrics.EmitWarmupProgress(c.vu, c.backend, phase)
+	}
 	return !time.Now().Before(phase.Deadline)
+}
+
+// WarmupOnce calls a synchronous query function for each term in setup().
+func (c *K6Client) WarmupOnce(terms []string, budget time.Duration, chart string, query func(string) error) error {
+	state := c.vu.State()
+	ctx := c.vu.Context()
+	if state == nil || state.Tags == nil || ctx == nil || lib.GetScenarioState(ctx) != nil {
+		return fmt.Errorf("warmupOnce must run from k6 setup()")
+	}
+	if !c.warmupUntil.IsZero() {
+		return fmt.Errorf("warmupOnce cannot nest warmups on the same backend")
+	}
+	c.warmupUntil = time.Now().Add(budget)
+	previousTags := state.Tags.GetCurrentValues().Tags
+	state.Tags.Modify(func(tags *k6metrics.TagsAndMeta) {
+		tags.Tags = tags.Tags.With("warmup", metrics.OnceWarmupTag)
+		if chart != "" {
+			tags.Tags = tags.Tags.With("chart", chart)
+		}
+	})
+	defer func() {
+		c.warmupUntil = time.Time{}
+		state.Tags.Modify(func(tags *k6metrics.TagsAndMeta) { tags.Tags = previousTags })
+	}()
+
+	metrics.EmitWarmupPercent(c.vu, c.backend, 0)
+	for index, term := range terms {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if !time.Now().Before(c.warmupUntil) {
+			metrics.EmitWarmupSkipped(c.vu, c.backend, len(terms)-index)
+			break
+		}
+		if err := query(term); err != nil {
+			return err
+		}
+		metrics.EmitWarmupPercent(c.vu, c.backend, 100*float64(index+1)/float64(len(terms)))
+	}
+	return nil
 }
 
 // Query executes a query and emits metrics.
@@ -199,6 +245,10 @@ func (c *K6Client) Query(query string, args ...any) map[string]interface{} {
 	c.emitInitMetrics()
 
 	warmup := metrics.GetWarmupPhase(c.vu)
+	onePass := !c.warmupUntil.IsZero()
+	if onePass {
+		warmup = metrics.WarmupPhase{Deadline: c.warmupUntil, Active: true}
+	}
 	ctx, cancel := c.operationContext(warmup, c.timeout)
 	defer cancel()
 
@@ -213,9 +263,16 @@ func (c *K6Client) Query(query string, args ...any) map[string]interface{} {
 	}
 	metrics.CaptureQueryPattern(c.vu, c.backend, queryPattern)
 
+	if onePass {
+		metrics.EmitWarmupQueryAttempt(c.vu, c.backend)
+	}
 	start := time.Now()
 	hits, err := c.driver.Query(ctx, query, args...)
 	latencyMs := float64(time.Since(start).Microseconds()) / 1000.0
+	timedOut := errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded)
+	if onePass {
+		metrics.EmitWarmupQueryResult(c.vu, c.backend, err == nil, timedOut)
+	}
 	result := &metrics.QueryResult{LatencyMs: latencyMs}
 	if c.finishWarmup(warmup) {
 		return map[string]interface{}{
@@ -231,7 +288,11 @@ func (c *K6Client) Query(query string, args ...any) map[string]interface{} {
 			result.Emit(ctx, c.vu, c.backend)
 		}
 		fmt.Printf("[%s] query error: %v\n", c.backend, err)
-		return result.ToMap()
+		response := result.ToMap()
+		if timedOut {
+			response["timedOut"] = true
+		}
+		return response
 	}
 
 	result.Hits = int64(hits)
