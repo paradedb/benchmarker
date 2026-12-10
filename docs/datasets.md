@@ -128,8 +128,10 @@ PostgreSQL extras support:
   while retaining standard database telemetry. An explicit empty list disables
   index-I/O capture only; omitting the field retains the driver's defaults.
 
-The embedded ParadeDB manifest also captures segment counts and all `paradedb.*`
-settings, preserving the existing result keys and telemetry series. The
+The embedded ParadeDB manifest also captures the pg_search build mode, segment
+counts and all `paradedb.*` settings, preserving the existing result keys and
+telemetry series. The build mode and segment counts need pg_search 0.28.1 or
+later. The
 `pg_vectorsearch` manifest captures the pg_vectorsearch version and `prism.*`
 settings, and `vectorchord` captures extension versions and `vchord*` settings.
 All three select `driver: postgres` and declare their index access methods for

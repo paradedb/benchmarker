@@ -10,6 +10,8 @@ extras:
   queries:
     - key: paradedb.version
       query: SELECT extversion FROM pg_extension WHERE extname = 'pg_search'
+    - key: paradedb.build_mode
+      query: SELECT build_mode FROM pdb.version_info()
     - key: segments_at_run_start
       query: |
         SELECT 'paradedb.segments_at_run_start.' || c.relname,

@@ -616,7 +616,7 @@ handle or leave unchanged its final unpaired row.
 The [insert sample](../datasets/sample/k6/insert_while_reading.js) and
 [update sample](../datasets/sample/k6/update_while_reading.js) each run one
 streaming writer VU alongside five search VUs against ParadeDB's `documents`
-table (`id`, `title`, `content`). The Compose files use ParadeDB 0.28.0 to support
+table (`id`, `title`, `content`). The Compose files use ParadeDB 0.28.1 to support
 the sample's `USING paradedb` index syntax. Load the sample and its search index,
 then run either script:
 
