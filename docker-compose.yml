@@ -1,7 +1,7 @@
 services:
   paradedb:
     profiles: [paradedb, all]
-    image: paradedb/paradedb:v0.28.0-pg18
+    image: paradedb/paradedb:v0.28.0-pg19
     container_name: paradedb
     privileged: true
     cap_add:
@@ -15,7 +15,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - paradedb_data:/var/lib/postgresql/18/docker
+      - paradedb_data:/var/lib/postgresql/19/docker
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
@@ -63,7 +63,7 @@ services:
 
   postgres:
     profiles: [postgres, all]
-    image: postgres:18
+    image: postgres:19
     container_name: postgres
     environment:
       POSTGRES_USER: postgres
@@ -72,7 +72,7 @@ services:
     ports:
       - "5433:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/docker
+      - postgres_data:/var/lib/postgresql/19/docker
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s

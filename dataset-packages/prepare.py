@@ -113,8 +113,15 @@ def main():
                     mount.replace(":/var/lib/postgresql/18/docker", f":{pgdata}")
                     for mount in paradedb["volumes"]
                 ]
+                paradedb["image"] = "paradedb/paradedb:v0.28.0-pg19"
                 if name == "hn_cutdown":
                     paradedb["image"] = "${PARADEDB_IMAGE:-" + paradedb["image"] + "}"
+                    postgres = compose["services"]["postgres"]
+                    postgres["image"] = "postgres:19"
+                    postgres["volumes"] = [
+                        mount.replace(":/var/lib/postgresql/docker", ":/var/lib/postgresql/19/docker")
+                        for mount in postgres["volumes"]
+                    ]
                 compose_path.write_text(yaml.safe_dump(compose, sort_keys=False))
             readme = package / "README.md"
             original = readme.read_text() if readme.exists() else ""
