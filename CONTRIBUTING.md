@@ -14,7 +14,7 @@ Ideal issues for external contributors include well-scoped, individual features 
 
 ### Prerequisites
 
-- **Go 1.26.10+**
+- **Go 1.26.12+**
 - **Docker & Docker Compose**
 - **golangci-lint**
 
