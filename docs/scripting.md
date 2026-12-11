@@ -50,12 +50,12 @@ export function queryTest() {
 
 The `db` module (`k6/x/database`) provides:
 
-| Function                      | Returns     | Description                                                                                                                                                                               |
-| ----------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `db.backends(config)`         | `Backends`  | Initializes backend drivers and their optional telemetry providers                                                                                                                        |
-| `db.metrics(config)`          | `Collector` | Creates a standalone Docker container metrics collector (use `backends.addMetricsCollector()` instead for most cases)                                                                     |
-| `db.timer({ duration, gap })` | `Timer`     | Creates a phase timer for staggering scenarios                                                                                                                                            |
-| `db.loader()`                 | `Loader`    | Creates cached CSV readers or typed CSV/Parquet streams for ingest and update benchmarks                                                                                                  |
+| Function                      | Returns     | Description                                                                                                                                                                                       |
+| ----------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `db.backends(config)`         | `Backends`  | Initializes backend drivers and their optional telemetry providers                                                                                                                                |
+| `db.metrics(config)`          | `Collector` | Creates a standalone Docker container metrics collector (use `backends.addMetricsCollector()` instead for most cases)                                                                             |
+| `db.timer({ duration, gap })` | `Timer`     | Creates a phase timer for staggering scenarios                                                                                                                                                    |
+| `db.loader()`                 | `Loader`    | Creates cached CSV readers or typed CSV/Parquet streams for ingest and update benchmarks                                                                                                          |
 | `db.terms(data)`              | `Terms`     | Loads query strings from an array or k6 `SharedArray`. Use `terms.length()` for the entry count, `terms.at(index)` for zero-based access, `terms.next()` to cycle, or `terms.random()` to sample. |
 
 ## Backend Configuration
@@ -510,7 +510,12 @@ export const collectMetrics = backends.addMetricsCollector(scenarios, "30s");
 export const options = { scenarios, setupTimeout: "3m" };
 
 export function setup() {
-  backends.warmupOnce("paradedb", terms, { maxDuration: "2m", chart: "search" }, query);
+  backends.warmupOnce(
+    "paradedb",
+    terms,
+    { maxDuration: "2m", chart: "search" },
+    query,
+  );
 }
 
 export function queryTest() {
