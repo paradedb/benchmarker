@@ -9,11 +9,13 @@ extras:
   indexAccessMethods: [paradedb, bm25]
   queries:
     - key: paradedb.version
-      query: SELECT paradedb.version_info()::text
+      query: SELECT extversion FROM pg_extension WHERE extname = 'pg_search'
+    - key: paradedb.build_mode
+      query: SELECT build_mode FROM pdb.version_info()
     - key: segments_at_run_start
       query: |
         SELECT 'paradedb.segments_at_run_start.' || c.relname,
-               (SELECT count(*) FROM paradedb.index_info(c.oid::regclass))::text
+               (SELECT count(*) FROM pdb.index_info(c.oid::regclass))::text
         FROM pg_class c
         JOIN pg_am am ON c.relam = am.oid
         WHERE am.amname = 'paradedb'

@@ -78,9 +78,10 @@ func TestLiveParadeDBCompatibility(t *testing.T) {
 	baseline := old.(*pg.Driver)
 	baseline.SetExtraGUCPrefixes([]string{"paradedb"})
 	baseline.SetExtraQueries([]pg.ConfigQuery{
-		{Key: "paradedb.version", Query: "SELECT paradedb.version_info()::text"},
+		{Key: "paradedb.version", Query: "SELECT extversion FROM pg_extension WHERE extname = 'pg_search'"},
+		{Key: "paradedb.build_mode", Query: "SELECT build_mode FROM pdb.version_info()"},
 		{Key: "segments_at_run_start", Query: `SELECT 'paradedb.segments_at_run_start.' || c.relname,
-   (SELECT count(*) FROM paradedb.index_info(c.oid::regclass))::text
+   (SELECT count(*) FROM pdb.index_info(c.oid::regclass))::text
    FROM pg_class c JOIN pg_am am ON c.relam = am.oid
    WHERE am.amname = 'paradedb' ORDER BY c.relname`},
 	})

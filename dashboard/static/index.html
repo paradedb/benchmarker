@@ -789,9 +789,9 @@
       }
 
       // Short version string for a backend label, from the captured config.
-      // ParadeDB reports the pg_search version (composite record text like
-      // "(0.25.6,rev,...)"); postgres-family the "PostgreSQL x.y" banner;
-      // ES/OpenSearch/Mongo/ClickHouse a bare version string.
+      // ParadeDB reports the pg_search `extversion`, like "0.28.1" (older
+      // results hold "(0.28.0,release)"); postgres-family the "PostgreSQL x.y"
+      // banner; ES/OpenSearch/Mongo/ClickHouse a bare version string.
       function backendVersion(cfg) {
         if (!cfg) return "";
         const pdb = cfg["paradedb.version"];
