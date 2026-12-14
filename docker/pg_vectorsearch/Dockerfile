@@ -1,6 +1,6 @@
 FROM postgres:18-trixie AS build
 
-ARG PGVECTOR_VERSION=0.8.2
+ARG PGVECTOR_VERSION=1.0.0
 ARG PG_VECTORSEARCH_REF=4899ffb57e7752a766b714621844d0abb4e6cad1
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
