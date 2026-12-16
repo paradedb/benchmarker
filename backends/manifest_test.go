@@ -59,7 +59,7 @@ func TestBuiltinDefaultsOutsideCheckout(t *testing.T) {
 		t.Fatalf("ParadeDB defaults changed: %+v", w)
 	}
 	if w.DriverName != "postgres" || !reflect.DeepEqual(w.Extras.GUCPrefixes, []string{"paradedb"}) ||
-		!reflect.DeepEqual(w.Extras.IndexAccessMethods, []string{"paradedb", "bm25"}) || len(w.Extras.Queries) != 2 || w.Extras.Queries[0].Key != "paradedb.version" {
+		!reflect.DeepEqual(w.Extras.IndexAccessMethods, []string{"paradedb", "bm25"}) || len(w.Extras.Queries) != 3 || w.Extras.Queries[0].Key != "paradedb.version" {
 		t.Fatalf("lost ParadeDB capture/telemetry: %+v", w)
 	}
 	fts, err := backends.Builtin("postgresfts")

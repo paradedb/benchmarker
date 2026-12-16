@@ -1,6 +1,6 @@
 services:
   paradedb:
-    image: paradedb/paradedb:v0.28.0-pg19
+    image: paradedb/paradedb:v0.28.1-pg19
     container_name: paradedb
     privileged: true
     cap_add:

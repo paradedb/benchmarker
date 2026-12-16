@@ -1,6 +1,6 @@
 services:
   paradedb:
-    image: ${PARADEDB_IMAGE:-paradedb/paradedb:v0.28.0-pg19}
+    image: ${PARADEDB_IMAGE:-paradedb/paradedb:v0.28.1-pg19}
     container_name: paradedb
     shm_size: 6g
     privileged: true

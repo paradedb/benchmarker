@@ -78,14 +78,14 @@ changing `post.sql` or the image), skip the table recreate and data load:
 ./bin/loader load --backend paradedb --post-only ./datasets/sift-100m
 ```
 
-The compose file defaults to `paradedb/paradedb:v0.28.0-pg19`:
+The compose file defaults to `paradedb/paradedb:v0.28.1-pg19`:
 `vector_router` and `paradedb.vector_recall_target` don't exist before
 0.26. To benchmark a pg_search build from source, build an image with
 paradedb's `docker/Dockerfile.source` and override the default:
 
 ```bash
 docker build -f docker/Dockerfile.source \
-  --build-arg BASE_IMAGE=paradedb/paradedb:v0.28.0-pg19 \
+  --build-arg BASE_IMAGE=paradedb/paradedb:v0.28.1-pg19 \
   -t paradedb-source:main-<sha> .   # from a paradedb checkout
 PARADEDB_IMAGE=paradedb-source:main-<sha> \
   docker compose -f datasets/sift-100m/docker-compose.yml up -d
