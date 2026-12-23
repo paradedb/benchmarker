@@ -363,3 +363,27 @@ func TestResolveTableDataMultiTable(t *testing.T) {
 		t.Fatal("expected error for table without data")
 	}
 }
+
+func TestExcludeColumns(t *testing.T) {
+	schema := drivers.Schema{Tables: []drivers.Schema{
+		{Table: "posts", Columns: map[string]string{"id": "bigint", "body": "text", "emb": "vector(3)"}},
+		{Table: "comments", Columns: map[string]string{"id": "bigint", "body": "text"}},
+	}}
+	if err := excludeColumns(&schema, []string{"emb", " body "}); err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range schema.Tables {
+		if len(table.Columns) != 1 || table.Columns["id"] != "bigint" {
+			t.Fatalf("unexpected columns for %s: %v", table.Table, table.Columns)
+		}
+	}
+}
+
+func TestExcludeColumnsRejectsInvalidNames(t *testing.T) {
+	for _, names := range [][]string{{"missing"}, {" "}, {"emb", ""}, {"emb", "emb"}, {"id", "emb"}} {
+		schema := drivers.Schema{Table: "docs", Columns: map[string]string{"id": "bigint", "emb": "vector(3)"}}
+		if err := excludeColumns(&schema, names); err == nil {
+			t.Errorf("accepted exclusions %q", names)
+		}
+	}
+}
