@@ -33,6 +33,10 @@ func main() {
 	loadCmd := flag.NewFlagSet("load", flag.ContinueOnError)
 	loadBackend := loadCmd.String("backend", "", "Specific backend ("+strings.Join(backends.DefaultNames(), ", ")+")")
 	loadOptions := backendFlags(loadCmd)
+	loadCmd.Func("exclude-cols", "Comma-separated column names to omit from every matching table", func(value string) error {
+		loadOptions.excludeCols = append(loadOptions.excludeCols, strings.Split(value, ",")...)
+		return nil
+	})
 	loadBatchSize := loadCmd.Int("batch-size", 10000, "Batch size for bulk loading")
 	loadWorkers := loadCmd.Int("workers", 1, "Number of parallel workers")
 	loadPreOnly := loadCmd.Bool("pre-only", false, "Run pre and data load; skip post")
@@ -137,7 +141,7 @@ func printUsage() {
 	fmt.Println(`Loader - Bulk load data into search backends
 
 Usage:
-  loader load [--backend <name>] [--batch-size <n>] [--workers <n>] [--pre-only | --post-only] <dataset-dir>
+  loader load [--backend <name>] [--exclude-cols <names>] [--batch-size <n>] [--workers <n>] [--pre-only | --post-only] <dataset-dir>
   loader drop [--backend <name>] <dataset-dir>
   loader pull --dataset <name> [--source <s3-url>] [--anonymous] [--exclude <relative-path>]
   loader help
@@ -157,6 +161,7 @@ Options:
   --backends-dir <path>      Global manifests (default: ./backends, then embedded)
   --batch-size <n>           Rows per batch (default: 10000)
   --workers <n>              Parallel workers (default: 1)
+  --exclude-cols <names>     Omit comma-separated columns from every matching table
   --pre-only                 Run pre scripts and load data; skip post scripts
   --post-only                Skip pre and data load; only run post against existing data
   --max-extracted-bytes <n>  Maximum decompressed archive or CSV bytes (default 107374182400)
@@ -191,8 +196,9 @@ Examples:
 }
 
 type backendOptions struct {
-	connection string
-	dir        string
+	connection  string
+	dir         string
+	excludeCols []string
 }
 
 func backendFlags(fs *flag.FlagSet) *backendOptions {
@@ -255,10 +261,41 @@ func selectLoadMode(preOnly, postOnly bool) (loadMode, error) {
 	return loadAll, nil
 }
 
+// excludeColumns narrows the in-memory load schema before any backend runs pre.
+func excludeColumns(schema *drivers.Schema, names []string) error {
+	tables := schema.TableSchemas()
+	for _, part := range names {
+		name := strings.TrimSpace(part)
+		if name == "" {
+			return fmt.Errorf("--exclude-cols contains an empty column name")
+		}
+		found := false
+		for _, table := range tables {
+			if _, ok := table.Columns[name]; !ok {
+				continue
+			}
+			if len(table.Columns) == 1 {
+				return fmt.Errorf("--exclude-cols would leave table %q without columns", table.Table)
+			}
+			delete(table.Columns, name)
+			found = true
+		}
+		if !found {
+			return fmt.Errorf("unknown or repeated column %q in --exclude-cols", name)
+		}
+	}
+	return nil
+}
+
 func runLoad(datasetDir string, backendName string, batchSize int, workers int, mode loadMode, options backendOptions) {
 	schema, err := loadSchema(datasetDir)
 	if err != nil {
 		fmt.Printf("Error loading schema: %v\n", err)
+		os.Exit(1)
+	}
+
+	if err := excludeColumns(schema, options.excludeCols); err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
 		os.Exit(1)
 	}
 

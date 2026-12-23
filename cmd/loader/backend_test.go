@@ -15,6 +15,8 @@ import (
 type selectionDriver struct {
 	connection string
 	commands   []string
+	columns    []string
+	rows       [][]any
 }
 
 func (*selectionDriver) Close() error { return nil }
@@ -23,8 +25,10 @@ func (d *selectionDriver) Exec(_ context.Context, sql string) error {
 	return nil
 }
 func (*selectionDriver) Query(context.Context, string, ...any) (int, error) { return 0, nil }
-func (*selectionDriver) Insert(context.Context, string, []string, [][]any) (int, error) {
-	return 0, nil
+func (d *selectionDriver) Insert(_ context.Context, _ string, cols []string, rows [][]any) (int, error) {
+	d.columns = append(d.columns, cols...)
+	d.rows = append(d.rows, rows...)
+	return len(rows), nil
 }
 func (*selectionDriver) Update(context.Context, string, []string, []string, [][]any) (int, error) {
 	return 0, nil
@@ -185,5 +189,25 @@ func TestPostOnlyWithoutLocalCorpus(t *testing.T) {
 	runLoad(dir, "postgres", 100, 1, loadPostOnly, backendOptions{})
 	if driver == nil || len(driver.commands) != 1 || driver.commands[0] != "SELECT 'post';" {
 		t.Fatalf("post-only commands: %+v", driver)
+	}
+}
+
+func TestLoadExcludesColumnsBeforeConversion(t *testing.T) {
+	dir := t.TempDir()
+	putTestFile(t, dir, "schema.yaml", []byte("table: docs\ncolumns: {id: bigint, emb: vector(3), title: text}\n"))
+	putTestFile(t, dir, "data/data.csv", []byte("id,emb,title\n7,invalid,hello\n"))
+	putTestFile(t, dir, "postgres/pre.sql", []byte("SELECT 'pre';"))
+	putTestFile(t, dir, "postgres/post.sql", []byte("SELECT 'post';"))
+	cfg, _ := drivers.GetConfig("postgres")
+	original := cfg
+	driver := &selectionDriver{}
+	cfg.Factory = func(string) (drivers.Driver, error) { return driver, nil }
+	drivers.Register("postgres", cfg)
+	t.Cleanup(func() { drivers.Register("postgres", original) })
+
+	runLoad(dir, "postgres", 100, 1, loadAll, backendOptions{excludeCols: []string{"emb"}})
+	if !reflect.DeepEqual(driver.columns, []string{"id", "title"}) ||
+		!reflect.DeepEqual(driver.rows, [][]any{{int64(7), "hello"}}) {
+		t.Fatalf("unexpected insert: %v %v", driver.columns, driver.rows)
 	}
 }

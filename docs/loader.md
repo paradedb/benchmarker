@@ -38,6 +38,16 @@ AWS_PROFILE=ci ./bin/loader pull --dataset cohere-copy \
 ./bin/loader pull --dataset custom --source s3://my-public-bucket/config/ --anonymous
 ```
 
+Use `loader load --exclude-cols emb` to omit an embedding column when loading
+a text index from a dataset that also contains vectors. Supply multiple names
+as `--exclude-cols emb,metadata` or repeat the flag. Each name applies to every
+table containing that column. Unknown, repeated, or blank names and exclusions
+that leave a table without columns fail before any backend scripts run.
+
+The loader selects columns in memory for both CSV and Parquet. The source
+files, `schema.yaml`, and backend scripts stay unchanged. Ensure the destination
+accepts rows without the omitted columns.
+
 Without `--source`, the dataset directory and `download.yaml` must already exist.
 With `--source`, the destination must be absent or empty, and the config package
 may be an S3 prefix or a `.tar.gz`/`.tgz` archive. A self-contained package with
